@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>株の損益計算</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      background-color: #1c1c1e;
+      color: #ffffff;
+      padding: 16px;
+      max-width: 600px;
+      margin: auto;
+    }
+
+    h2 {
+      color: #ffffff;
+      margin-bottom: 20px;
+      font-size: 22px;
+    }
+
+    label {
+      display: block;
+      margin-top: 18px;
+      font-weight: 500;
+      font-size: 16px;
+    }
+
+    select, input {
+      background-color: #2c2c2e;
+      color: #ffffff;
+      border: 1px solid #444;
+      border-radius: 10px;
+      padding: 12px;
+      width: 100%;
+      margin-top: 6px;
+      font-size: 18px;
+      box-sizing: border-box;
+    }
+
+    button {
+      background-color: #0a84ff;
+      color: #ffffff;
+      font-weight: bold;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      margin-top: 20px;
+      margin-right: 0;
+      width: 100%;
+      font-size: 18px;
+      display: block;
+    }
+
+    button + button {
+      margin-top: 10px;
+    }
+
+    .result {
+      background-color: #2c2c2e;
+      border-radius: 14px;
+      padding: 20px;
+      margin-top: 28px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+      font-size: 16px;
+      line-height: 1.7;
+      word-wrap: break-word;
+    }
+
+    .profit {
+      color: #32d74b;
+      font-weight: bold;
+    }
+
+    .loss {
+      color: #ff453a;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h2>株の損益計算</h2>
+
+  <label>買値（円）
+    <input type="number" id="buyPrice" placeholder="例：2300">
+  </label>
+
+  <label>売値（円）
+    <input type="number" id="sellPrice" placeholder="例：2500">
+  </label>
+
+  <label>株数（数量）
+    <input type="number" id="quantity" list="quantityList" placeholder="例：100">
+    <datalist id="quantityList">
+      <option value="100">
+      <option value="200">
+      <option value="300">
+      <option value="400">
+      <option value="500">
+      <option value="600">
+      <option value="700">
+      <option value="800">
+      <option value="900">
+      <option value="1000">
+      <option value="2000">
+      <option value="3000">
+      <option value="4000">
+      <option value="5000">
+      <option value="10000">
+    </datalist>
+  </label>
+
+  <button onclick="calculate()">計算する</button>
+  <button onclick="clearFields()">クリア</button>
+
+  <div class="result" id="result"></div>
+
+  <script>
+    function calcFeeExclTax(price) {
+      let fee = 0;
+      if (price <= 0) return 0;
+      if (price <= 500000)      fee = price * (0.0143 / 1.1);
+      else if (price <= 700000) fee = price * (0.11 / 1.1) + (1650 / 1.1);
+      else if (price <= 1000000) fee = price * (0.00946 / 1.1) + (2728 / 1.1);
+      else if (price <= 3000000) fee = price * (0.0088 / 1.1) + (3388 / 1.1);
+      else if (price <= 5000000) fee = price * (0.00847 / 1.1) + (4378 / 1.1);
+      else if (price <= 10000000) fee = price * (0.00704 / 1.1) + (11528 / 1.1);
+      else if (price <= 30000000) fee = price * (0.00572 / 1.1) + (24728 / 1.1);
+      else if (price <= 50000000) fee = price * (0.00264 / 1.1) + (117128 / 1.1);
+      else                        fee = price * (0.0011 / 1.1) + (194128 / 1.1);
+      return Math.max(fee, 3000);
+    }
+
+    function formatFeeDetails(feeExclTax) {
+      const tax = feeExclTax * 0.1;
+      const total = feeExclTax + tax;
+      return {
+        exclTax: Math.round(feeExclTax),
+        tax: Math.round(tax),
+        total: Math.round(total)
+      };
+    }
+
+    function calculate() {
+      const buy = parseFloat(document.getElementById("buyPrice").value) || 0;
+      const sell = parseFloat(document.getElementById("sellPrice").value) || 0;
+      const qty = parseFloat(document.getElementById("quantity").value) || 0;
+
+      const buyAmount = buy * qty;
+      const sellAmount = sell * qty;
+
+      const buyFeeExcl = calcFeeExclTax(buyAmount);
+      const sellFeeExcl = calcFeeExclTax(sellAmount);
+
+      const buyFee = formatFeeDetails(buyFeeExcl);
+      const sellFee = formatFeeDetails(sellFeeExcl);
+
+      const buyTotal = buyAmount + buyFee.total;
+      const sellTotal = sellAmount - sellFee.total;
+      const profit = sellTotal - buyTotal;
+
+      const resultBox = document.getElementById("result");
+
+      const detail = `
+        <strong>【買い】</strong><br>
+        単価 × 株数 = ${buy.toLocaleString()} × ${qty} = ${buyAmount.toLocaleString()} 円<br>
+        手数料：${buyFee.total.toLocaleString()} 円（内消費税：${buyFee.tax.toLocaleString()} 円）<br>
+        合計：${Math.round(buyTotal).toLocaleString()} 円<br><br>
+
+        <strong>【売り】</strong><br>
+        単価 × 株数 = ${sell.toLocaleString()} × ${qty} = ${sellAmount.toLocaleString()} 円<br>
+        手数料：${sellFee.total.toLocaleString()} 円（内消費税：${sellFee.tax.toLocaleString()} 円）<br>
+        合計：${Math.round(sellTotal).toLocaleString()} 円<br><br>
+
+        <strong class="${profit >= 0 ? 'profit' : 'loss'}">損益：${profit >= 0 ? '＋' : '−'}${Math.abs(Math.round(profit)).toLocaleString()} 円</strong>
+      `;
+
+      resultBox.innerHTML = detail;
+    }
+
+    function clearFields() {
+      document.getElementById("buyPrice").value = "";
+      document.getElementById("sellPrice").value = "";
+      document.getElementById("quantity").value = "";
+      document.getElementById("result").innerHTML = "";
+    }
+  </script>
+</body>
+</html>
